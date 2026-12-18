@@ -40,8 +40,15 @@ def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db),
     if data.is_active is not None:
         user.is_active = data.is_active
     if data.skills is not None:
-        cleaned = {s.strip().lower() for s in data.skills if s.strip()}
-        user.skills = [DeveloperSkill(skill=s) for s in sorted(cleaned)]
+        # Diff against existing rows: replacing the whole list makes SQLAlchemy INSERT before
+        # DELETE, which violates the unique (user_id, skill) constraint on repeated saves.
+        wanted = {s.strip().lower() for s in data.skills if s.strip()}
+        existing = {row.skill: row for row in user.skills}
+        for name, row in existing.items():
+            if name not in wanted:
+                user.skills.remove(row)
+        for name in sorted(wanted - existing.keys()):
+            user.skills.append(DeveloperSkill(skill=name))
     db.commit()
     db.refresh(user)
     return UserOut.from_user(user)

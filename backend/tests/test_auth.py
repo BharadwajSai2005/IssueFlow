@@ -37,3 +37,13 @@ def test_protected_endpoints_require_token(client):
 def test_me_returns_profile(client):
     _, h = register(client, "a@b.com", "Ann")
     assert client.get("/api/auth/me", headers=h).json()["full_name"] == "Ann"
+
+
+def test_saving_skills_repeatedly_does_not_fail(client):
+    user, h = register(client, "a@b.com", "Ann")
+    url = f"/api/users/{user['id']}"
+    for _ in range(3):
+        r = client.put(url, json={"skills": ["Python", "react", "python"]}, headers=h)
+        assert r.status_code == 200 and r.json()["skills"] == ["python", "react"]
+    r = client.put(url, json={"skills": ["react", "sql"]}, headers=h)
+    assert r.json()["skills"] == ["react", "sql"]
